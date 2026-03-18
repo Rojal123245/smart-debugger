@@ -1,0 +1,76 @@
+{
+  "name": "smart-root-cause-debugger",
+  "displayName": "Smart Root Cause Debugger",
+  "description": "Runs a Node/TypeScript file and highlights the likely root-cause region.",
+  "version": "0.1.0",
+  "publisher": "rojalpradhan",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Debuggers",
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:smartDebugger.runAnalysis"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "smartDebugger.runAnalysis",
+        "title": "Smart Debugger: Analyze Current File"
+      }
+    ],
+    "configuration": {
+      "title": "Smart Debugger",
+      "properties": {
+        "smartDebugger.enginePath": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to the Rust engine binary. If empty, extension uses cargo run in development."
+        },
+        "smartDebugger.enableTracing": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable targeted tracing when confidence is low."
+        },
+        "smartDebugger.traceThreshold": {
+          "type": "number",
+          "default": 0.75,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "If confidence drops below this threshold, tracing fallback is used."
+        },
+        "smartDebugger.enableAiExplanation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable optional AI explanation generation."
+        },
+        "smartDebugger.aiProvider": {
+          "type": "string",
+          "default": "template",
+          "enum": [
+            "template",
+            "openai"
+          ],
+          "description": "AI explanation provider."
+        },
+        "smartDebugger.openaiModel": {
+          "type": "string",
+          "default": "gpt-4o-mini",
+          "description": "OpenAI model used when aiProvider is openai."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.16.5",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.6.3"
+  }
+}
