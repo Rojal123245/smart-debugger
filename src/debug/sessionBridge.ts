@@ -1,6 +1,7 @@
 import * as path from "path";
 import * as vscode from "vscode";
 import { spawn } from "child_process";
+import * as fs from "fs";
 import { DiagnosticRequest, DiagnosticResponse } from "../types";
 
 export class SessionBridge {
@@ -32,16 +33,33 @@ export class SessionBridge {
     cwd: string,
     configuredEnginePath: string
   ): Promise<DiagnosticResponse> {
-    const useBinary = configuredEnginePath.trim().length > 0;
-    const command = useBinary ? configuredEnginePath : "cargo";
-    const args = useBinary
-      ? []
-      : [
-          "run",
-          "--quiet",
-          "--manifest-path",
-          path.resolve(this.context.extensionPath, "..", "engine", "Cargo.toml")
-        ];
+    const configuredPath = configuredEnginePath.trim();
+    const configuredBinary = configuredPath.length > 0 ? configuredPath : undefined;
+    const bundledBinary = this.getBundledBinaryPath();
+    const bundledManifest = path.resolve(this.context.extensionPath, "engine", "Cargo.toml");
+    const devManifest = path.resolve(this.context.extensionPath, "..", "engine", "Cargo.toml");
+    const manifestPath = [bundledManifest, devManifest].find((candidatePath) =>
+      fs.existsSync(candidatePath)
+    );
+
+    if (configuredBinary && !fs.existsSync(configuredBinary)) {
+      return Promise.resolve({
+        status: "error",
+        message: `Configured enginePath does not exist: ${configuredBinary}`
+      });
+    }
+
+    const binaryPath = configuredBinary ?? bundledBinary;
+    if (!binaryPath && !manifestPath) {
+      return Promise.resolve({
+        status: "error",
+        message:
+          "Smart Debugger engine was not found. Set smartDebugger.enginePath to the engine binary path, or reinstall/update the extension with a bundled engine."
+      });
+    }
+
+    const command = binaryPath ?? "cargo";
+    const args = binaryPath ? [] : ["run", "--quiet", "--manifest-path", manifestPath as string];
 
     return new Promise((resolve) => {
       const child = spawn(command, args, { cwd });
@@ -83,5 +101,11 @@ export class SessionBridge {
       child.stdin.write(JSON.stringify(payload));
       child.stdin.end();
     });
+  }
+
+  private getBundledBinaryPath(): string | undefined {
+    const executableName = process.platform === "win32" ? "smart_debugger_engine.exe" : "smart_debugger_engine";
+    const candidatePath = path.resolve(this.context.extensionPath, "bin", process.platform, executableName);
+    return fs.existsSync(candidatePath) ? candidatePath : undefined;
   }
 }
