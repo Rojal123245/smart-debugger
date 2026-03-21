@@ -2,7 +2,7 @@
   "name": "smart-root-cause-debugger",
   "displayName": "Smart Root Cause Debugger",
   "description": "Runs a Node/TypeScript file and highlights the likely root-cause region.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "rojalpradhan",
   "repository": {
     "type": "git",
