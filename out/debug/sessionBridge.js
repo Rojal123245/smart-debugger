@@ -37,6 +37,7 @@ exports.SessionBridge = void 0;
 const path = __importStar(require("path"));
 const vscode = __importStar(require("vscode"));
 const child_process_1 = require("child_process");
+const fs = __importStar(require("fs"));
 class SessionBridge {
     context;
     constructor(context) {
@@ -61,16 +62,27 @@ class SessionBridge {
         return this.invokeEngine(payload, workingDirectory, String(config.get("enginePath", "")));
     }
     invokeEngine(payload, cwd, configuredEnginePath) {
-        const useBinary = configuredEnginePath.trim().length > 0;
-        const command = useBinary ? configuredEnginePath : "cargo";
-        const args = useBinary
-            ? []
-            : [
-                "run",
-                "--quiet",
-                "--manifest-path",
-                path.resolve(this.context.extensionPath, "..", "engine", "Cargo.toml")
-            ];
+        const configuredPath = configuredEnginePath.trim();
+        const configuredBinary = configuredPath.length > 0 ? configuredPath : undefined;
+        const bundledBinary = this.getBundledBinaryPath();
+        const bundledManifest = path.resolve(this.context.extensionPath, "engine", "Cargo.toml");
+        const devManifest = path.resolve(this.context.extensionPath, "..", "engine", "Cargo.toml");
+        const manifestPath = [bundledManifest, devManifest].find((candidatePath) => fs.existsSync(candidatePath));
+        if (configuredBinary && !fs.existsSync(configuredBinary)) {
+            return Promise.resolve({
+                status: "error",
+                message: `Configured enginePath does not exist: ${configuredBinary}`
+            });
+        }
+        const binaryPath = configuredBinary ?? bundledBinary;
+        if (!binaryPath && !manifestPath) {
+            return Promise.resolve({
+                status: "error",
+                message: "Smart Debugger engine was not found. Set smartDebugger.enginePath to the engine binary path, or reinstall/update the extension with a bundled engine."
+            });
+        }
+        const command = binaryPath ?? "cargo";
+        const args = binaryPath ? [] : ["run", "--quiet", "--manifest-path", manifestPath];
         return new Promise((resolve) => {
             const child = (0, child_process_1.spawn)(command, args, { cwd });
             let stdout = "";
@@ -108,6 +120,11 @@ class SessionBridge {
             child.stdin.write(JSON.stringify(payload));
             child.stdin.end();
         });
+    }
+    getBundledBinaryPath() {
+        const executableName = process.platform === "win32" ? "smart_debugger_engine.exe" : "smart_debugger_engine";
+        const candidatePath = path.resolve(this.context.extensionPath, "bin", process.platform, executableName);
+        return fs.existsSync(candidatePath) ? candidatePath : undefined;
     }
 }
 exports.SessionBridge = SessionBridge;

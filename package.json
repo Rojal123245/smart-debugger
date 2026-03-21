@@ -2,8 +2,12 @@
   "name": "smart-root-cause-debugger",
   "displayName": "Smart Root Cause Debugger",
   "description": "Runs a Node/TypeScript file and highlights the likely root-cause region.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "rojalpradhan",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rojal123245/smart-debugger.git"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -15,6 +19,13 @@
     "onCommand:smartDebugger.runAnalysis"
   ],
   "main": "./out/extension.js",
+  "files": [
+    "out/**",
+    "bin/**",
+    "package.json",
+    "README.md",
+    "LICENSE"
+  ],
   "contributes": {
     "commands": [
       {
@@ -66,7 +77,9 @@
   },
   "scripts": {
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "prepare-engine": "node ./scripts/prepare-engine.js",
+    "vscode:prepublish": "npm run compile && npm run prepare-engine"
   },
   "devDependencies": {
     "@types/node": "^20.16.5",
