@@ -48,11 +48,14 @@ export function deactivate(): void {
 }
 
 async function showCandidateQuickPick(report: DiagnosticReport): Promise<void> {
-  const options = report.candidates.slice(0, 8).map((candidate) => ({
-    label: `${Math.round(candidate.confidence * 100)}% - ${candidate.location.file_path}:${candidate.location.line}`,
-    description: candidate.reason,
-    location: candidate.location
-  }));
+  const options = report.candidates
+    .filter((candidate) => isNavigableFilePath(candidate.location.file_path))
+    .slice(0, 8)
+    .map((candidate) => ({
+      label: `${Math.round(candidate.confidence * 100)}% - ${candidate.location.file_path}:${candidate.location.line}`,
+      description: candidate.reason,
+      location: candidate.location
+    }));
 
   if (options.length === 0) {
     return;
@@ -66,12 +69,21 @@ async function showCandidateQuickPick(report: DiagnosticReport): Promise<void> {
     return;
   }
 
-  const uri = vscode.Uri.file(picked.location.file_path);
-  const doc = await vscode.workspace.openTextDocument(uri);
-  const editor = await vscode.window.showTextDocument(doc, { preview: false });
-  const line = Math.max(0, picked.location.line - 1);
-  const col = Math.max(0, picked.location.column - 1);
-  const position = new vscode.Position(line, col);
-  editor.selection = new vscode.Selection(position, position);
-  editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenter);
+  try {
+    const uri = vscode.Uri.file(picked.location.file_path);
+    const doc = await vscode.workspace.openTextDocument(uri);
+    const editor = await vscode.window.showTextDocument(doc, { preview: false });
+    const line = Math.max(0, picked.location.line - 1);
+    const col = Math.max(0, picked.location.column - 1);
+    const position = new vscode.Position(line, col);
+    editor.selection = new vscode.Selection(position, position);
+    editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenter);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    vscode.window.showWarningMessage(`Could not open candidate location: ${message}`);
+  }
+}
+
+function isNavigableFilePath(filePath: string): boolean {
+  return filePath.startsWith("/") || /^[A-Za-z]:[\\/]/.test(filePath);
 }

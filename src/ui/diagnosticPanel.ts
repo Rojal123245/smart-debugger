@@ -26,6 +26,9 @@ export class DiagnosticPanel {
         vscode.ViewColumn.Beside,
         { enableScripts: false }
       );
+      this.panel.onDidDispose(() => {
+        this.panel = undefined;
+      });
     }
 
     this.panel.webview.html = this.renderHtml(report);
@@ -64,23 +67,27 @@ export class DiagnosticPanel {
   }
 
   private async highlightTopCandidate(report: DiagnosticReport): Promise<void> {
-    const candidate = report.candidates[0];
+    const candidate = report.candidates.find((item) => isNavigableFilePath(item.location.file_path));
     if (!candidate) {
       return;
     }
 
-    const uri = vscode.Uri.file(candidate.location.file_path);
-    const doc = await vscode.workspace.openTextDocument(uri);
-    const editor = await vscode.window.showTextDocument(doc, { preview: false });
-    const lineIdx = Math.max(0, candidate.location.line - 1);
-    const colIdx = Math.max(0, candidate.location.column - 1);
-    const line = doc.lineAt(Math.min(lineIdx, doc.lineCount - 1));
-    const start = new vscode.Position(line.lineNumber, Math.min(colIdx, line.text.length));
-    const end = new vscode.Position(line.lineNumber, line.text.length);
-    const range = new vscode.Range(start, end);
-    editor.setDecorations(this.highlightDecoration, [range]);
-    editor.selection = new vscode.Selection(start, start);
-    editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    try {
+      const uri = vscode.Uri.file(candidate.location.file_path);
+      const doc = await vscode.workspace.openTextDocument(uri);
+      const editor = await vscode.window.showTextDocument(doc, { preview: false });
+      const lineIdx = Math.max(0, candidate.location.line - 1);
+      const colIdx = Math.max(0, candidate.location.column - 1);
+      const line = doc.lineAt(Math.min(lineIdx, doc.lineCount - 1));
+      const start = new vscode.Position(line.lineNumber, Math.min(colIdx, line.text.length));
+      const end = new vscode.Position(line.lineNumber, line.text.length);
+      const range = new vscode.Range(start, end);
+      editor.setDecorations(this.highlightDecoration, [range]);
+      editor.selection = new vscode.Selection(start, start);
+      editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    } catch {
+      // Ignore non-openable candidate locations (for example transient paths).
+    }
   }
 }
 
@@ -89,4 +96,8 @@ function escapeHtml(input: string): string {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
+}
+
+function isNavigableFilePath(filePath: string): boolean {
+  return filePath.startsWith("/") || /^[A-Za-z]:[\\/]/.test(filePath);
 }
